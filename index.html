@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sihha 2050 Walk-through</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=Poppins:wght@400;600;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a school expo you walk through, friendly and clear
+   IDEA: the FrameVR clinic (glass roof, teal signs, sofas, palms) walked through like a guided expo
+   PICTURE: the full-screen 3D clinic with your avatar; thin navy bar on top, small buttons at the bottom
+   COLOUR and TYPE: white walls, teal signs #0f6b63, black panels, navy HUD, orange #f39a4c; Merriweather + Poppins
+   LAYOUT: top bar (room, clues, task), room buttons bottom-left, arrows bottom-right, blue card on click */
+:root{color-scheme:dark;--navy:#13285a;--navy2:#0d1f47;--blue:#2a6fa3;--sky:#9fd3ff;--orange:#f39a4c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--navy2);color:#fff;font:15px/1.45 Inter,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.hud{position:fixed;top:0;left:0;right:0;padding:10px 18px 11px;background:rgba(13,31,71,.92);border-bottom:2px solid rgba(159,211,255,.25);pointer-events:none}
+.hud h1{font:900 clamp(17px,2.3vw,23px)/1.15 Merriweather,Georgia,serif;margin:0;color:#fff}
+.hud .cl{margin:2px 0 0;font-size:12.5px;color:var(--sky);font-weight:600}
+.hud #ri{margin:1px 0 0;font-size:13.5px;color:#e9f1ff}
+nav{position:fixed;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 190px)}
+nav button,.pad button,.tools button{font:600 13px Inter,sans-serif;color:#fff;background:rgba(13,31,71,.9);border:1px solid rgba(159,211,255,.3);border-radius:7px;min-height:36px;padding:0 13px;cursor:pointer}
+nav button.on{background:var(--orange);border-color:var(--orange);color:#2a1300}
+nav button:focus-visible,.pad button:focus-visible,.card button:focus-visible,.tools button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.pad{position:fixed;right:12px;bottom:12px;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px}
+.pad button{min-height:44px;padding:0;font-size:17px;user-select:none;touch-action:none}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+.tools{position:fixed;top:84px;right:12px;display:none;gap:6px}.tools [hidden]{display:none}
+.tools.show{display:flex}
+.card{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:5;background:rgba(0,0,0,.12)}
+.card[hidden]{display:none}
+.card .in{max-width:560px;width:100%;max-height:84vh;overflow:auto;padding:20px 24px 22px;background:rgba(42,111,163,.97);color:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.card .k{margin:0;color:#d6ecff;font-weight:600;font-size:13px}
+.card h2{font:900 clamp(21px,2.8vw,28px)/1.15 Merriweather,Georgia,serif;margin:4px 0 10px}
+.card p,.card li{font-size:16.5px;color:#f3f8ff}.card ul{padding-left:20px;margin:6px 0}.card li{margin:4px 0}
+.card .src{font-size:13px;color:#d6ecff;border-top:1px solid rgba(255,255,255,.3);padding-top:8px;margin-top:12px}
+.card button{font:600 13.5px Inter,sans-serif;margin-top:14px;min-height:40px;padding:0 16px;border:0;border-radius:7px;background:#fff;color:#13285a;cursor:pointer}
+.card.ok .in{background:rgba(35,120,90,.97)}.card.no .in{background:rgba(42,111,163,.97)}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--navy2);font:900 20px Merriweather,serif;color:#fff;z-index:9;text-align:center;padding:20px}
+.tip{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;background:rgba(255,255,255,.75);border-radius:50%;pointer-events:none}
+@media(max-width:640px){.hud{padding:8px 12px}.hud #ri{font-size:12.5px}nav{max-width:calc(100% - 24px);bottom:118px}nav button{min-height:34px;padding:0 9px;font-size:12px}.tools{top:auto;bottom:160px}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D walk-through of the Sihha 2050 Clinic"></canvas>
+<div class="tip"></div>
+<header class="hud">
+  <h1 id="rt">Welcome to the Sihha 2050 Clinic</h1>
+  <p class="cl">Clues found: <span id="pc">0/17</span></p>
+  <p id="ri">Walk with W A S D or the arrows. Drag to look. Click a panel to read it.</p>
+</header>
+<div class="tools show" id="tools"><button id="view" type="button">Eye view</button><button id="reset" type="button" hidden>Reset polls</button></div>
+<nav id="nav" aria-label="Rooms"></nav>
+<div class="pad" aria-label="Move">
+  <button class="u" data-k="f" aria-label="Walk forward">▲</button><button class="l" data-k="tl" aria-label="Turn left">◀</button><button class="d" data-k="b" aria-label="Walk back">▼</button><button class="r" data-k="tr" aria-label="Turn right">▶</button>
+</div>
+<div class="card" id="card" hidden role="dialog" aria-modal="true"><div class="in"><p class="k" id="ck"></p><h2 id="ch"></h2><div id="cb"></div><button id="cx" type="button">Keep exploring</button></div></div>
+<div id="load">Opening the clinic…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+<script>
+(async()=>{
+try{await Promise.race([Promise.all([document.fonts.load('900 40px Merriweather'),document.fonts.load('700 40px Poppins'),document.fonts.load('400 20px Poppins'),document.fonts.load('600 20px Inter')]),new Promise(r=>setTimeout(r,2500))])}catch(e){}
+const L=18,W=16,H=5.2,NR=7,DOOR=2.1;
+const T={deep:'#13285a',teal:'#2a6fa3',sign:'#0f6b63',mint:'#9fd3ff',coral:'#f39a4c',good:'#163f2c',bad:'#4d1820',cyan:'#bfe9ff',tl:'#8fd6d0',panel:'#050505'};
+const ROOMS=[
+{nav:'Start',sign:'CLINIQUE SIHHA 2050',title:'Welcome to the Sihha 2050 Clinic',hint:'Walk with W A S D or the arrows. Drag to look around. Click a black panel to read it, and click the glowing orb.',
+ panels:[
+ {s:'L0',k:'Visitor guide',t:'How to visit',b:['• Walk: W A S D, the arrow keys, or the arrows on screen','• Look around: drag with the mouse or your finger','• Read: click any black panel to open it in large print','• Explore: click the glowing orbs','• Jump: use the room buttons at the bottom']},
+ {s:'R0',k:'EXPO 2050 · Health & Medicine',t:'What if disease were found years before the first symptom?',b:['Today we treat chronic disease when it is already serious. Our clinic imagines 2050, when the body is checked every day and disease is caught early.']},
+ {s:'L1',k:'Your route',t:'Six stops',b:['• Accueil: the silent problem and the evidence','• Salle d\'attente: our solution, the Sihha Mesh','• Consultation: the prototype, part by part','• Bénéfices & risques','• Espace visiteurs: your turn to vote','• Sortie: our responsible future']},
+ {s:'R1',k:'The Sihha 2050 Clinic',t:'"Sihha" means health in Arabic',b:['Follow the rooms in order, like a patient follows a path through a clinic.','Presented by: Nour El Houda Fatnassi, Fares Charkon, Alaa Soltan, Zeineb Jouini, Fahmni Ksouri and Nama Ward Labidi']}],
+ orbs:[{x:0,z:-10,c:T.cyan,t:'Why a walk-through?',b:'A future concept is easier to judge when you can walk around it. You can visit from any browser or phone, with nothing to install.'}],
+ deco:'entrance'},
+{nav:'Room 1',sign:'ACCUEIL',title:'Room 1 – Accueil: the silent problem',hint:'Read the evidence panels, then answer the question on the pillars.',
+ panels:[
+ {s:'L0',k:'Evidence 1',t:'High blood pressure',b:['About 1.3 billion adults have hypertension.','Nearly half of them (46%) do not know it.'],src:'WHO, Global report on hypertension, 2023'},
+ {s:'L1',k:'Evidence 2',t:'Diabetes',b:['537 million adults live with diabetes.','Almost 1 in 2 (about 240 million) have not been diagnosed.'],src:'IDF Diabetes Atlas, 10th edition, 2021'},
+ {s:'L2',k:'The real problem',t:'We find it too late',b:['The problem is not the disease. It is that we find it too late.']},
+ {s:'R0',k:'Evidence 3',t:'Kidney disease',b:['About 850 million people have kidney disease.','In the early stages there are usually no symptoms at all.'],src:'International Society of Nephrology'},
+ {s:'R1',k:'Why it matters',t:'Late means dangerous',b:['• Found late: strokes, heart attacks, kidney failure, dialysis','• Found early: simple and cheap to treat','• Most affected: people far from a clinic, older people, low-income families']},
+ {s:'R2',k:'Today\'s check-up',t:'Once a year is not enough',b:['One blood-pressure reading, once a year, on a stressful day. That cannot show a disease coming.']}],
+ quiz:{q:'Guess: of the adults with high blood pressure, how many do not know it?',o:['1 in 10','1 in 4','Almost 1 in 2'],a:2,yes:'Right. The WHO estimates 46%: about 600 million people.',no:'Not quite. The WHO estimates that almost half (46%) do not know it: about 600 million people.'},
+ deco:'reception'},
+{nav:'Room 2',sign:'SALLE D\'ATTENTE',title:'Room 2 – Salle d\'attente: our solution',hint:'Read the 3 technologies, then click the 5 orbs to live one day in 2050.',
+ panels:[
+ {s:'L0',k:'Technology 1 · flexible biosensors',t:'Skin patch',b:['A soft patch worn on the arm.','It measures blood pressure, heart rhythm and temperature, all day long.']},
+ {s:'L1',k:'Technology 2 · ingestible sensors',t:'Smart capsule',b:['A tiny capsule that you swallow.','It reads blood sugar and kidney markers from inside the body.']},
+ {s:'R0',k:'Technology 3 · low-power AI chips',t:'Home hub with AI',b:['The size of a bank card. It collects all the data over a secure wireless network.','An AI looks for early warning signs and alerts the patient and the doctor.']},
+ {s:'R1',k:'What has changed?',t:'From treating to predicting',b:['In 2050 medicine moves from treating disease to predicting it.','The doctor no longer sees one measurement, but months of real data.']}],
+ orbs:[
+ {x:-4.8,z:-8.5,c:T.cyan,l:'07:00',t:'07:00 · Morning',b:'Amina, 58, puts on a new patch. It starts measuring her blood pressure and heart rhythm.'},
+ {x:-2.4,z:-8.5,c:T.cyan,l:'12:30',t:'12:30 · Lunch',b:'The capsule reads her blood sugar after the meal. Everything is normal.'},
+ {x:0,z:-8.5,c:T.cyan,l:'18:00',t:'18:00 · A warning sign',b:'For two weeks her blood pressure has been slowly rising at night. The AI notices the trend.'},
+ {x:2.4,z:-8.5,c:T.cyan,l:'18:05',t:'18:05 · The alert',b:'Amina and her doctor get a message: "Early sign of hypertension. Please book a check."'},
+ {x:4.8,z:-8.5,c:T.cyan,l:'Next day',t:'Next day · Teleconsultation',b:'The doctor sees two weeks of data, confirms the diagnosis and starts a light treatment. No stroke, no emergency. (Amina is an imagined patient.)'}],
+ board:'A day in 2050 with the Mesh: click the 5 orbs',deco:'waiting'},
+{nav:'Room 3',sign:'CONSULTATION',title:'Room 3 – Consultation: the prototype',hint:'Walk around the model and click the 5 orange orbs to see how each part works.',
+ panels:[
+ {s:'L0',k:'How it works',t:'Four steps',b:['1. The patch and the capsule measure','2. The data goes wirelessly to the home hub','3. The AI looks for warning signs','4. A doctor checks every alert, then acts']},
+ {s:'R0',k:'Read the model',t:'What you see',b:['• Teal disc: skin patch','• Orange capsule: smart capsule','• Dark box: home hub with AI','• Screen: clinic monitor','• Blue lines: encrypted data']},
+ {s:'L1',k:'Technology behind it',t:'Why 2050?',b:['Flexible electronics, materials the body accepts, very low-power AI chips and secure wireless networks already exist in early versions. By 2050 they are small and cheap enough to wear every day.']},
+ {s:'R1',k:'Also in 3D',t:'Visit the FrameVR clinic',b:['The same clinic exists as a 3D space you can visit with an avatar:','framevr.io/test23354']}],
+ orbs:[
+ {x:-2.2,z:-8.5,c:T.coral,t:'Skin patch',b:'Worn on the arm for about a week. Flexible sensors measure blood pressure, heart rhythm and temperature every few minutes.'},
+ {x:-1.1,z:-8.5,c:T.coral,t:'Smart capsule',b:'Swallowed once a month. It measures blood sugar and kidney markers, sends the data, and leaves the body naturally.'},
+ {x:0,z:-8.5,c:T.coral,t:'Home hub with AI',b:'Collects the data from the patch and the capsule. The AI compares each value with the patient\'s own history to find slow trends.'},
+ {x:1.2,z:-8.5,c:T.coral,t:'The doctor checks',b:'The AI never treats anyone. It sends an alert, and a doctor validates it before any test or treatment.'},
+ {x:3.3,z:-8.5,c:T.coral,t:'Clinic monitor',b:'In the clinic, the doctor sees the vital signs live: heart rate, oxygen, blood pressure and temperature. The values here are simulated.'}],
+ deco:'consult'},
+{nav:'Room 4',sign:'BÉNÉFICES & RISQUES',title:'Room 4 – Benefits and risks',hint:'Left wall: what could go well. Right wall: what could go wrong. Then click the 3 orbs.',
+ panels:[
+ {s:'L0',k:'What could go well',t:'How life improves',bg:T.good,b:['• Early detection, years before symptoms','• Fewer strokes, heart attacks and dialysis cases']},
+ {s:'L1',k:'What could go well',t:'For everyone',bg:T.good,b:['• Care at home for rural and older patients','• Lower cost: prevention is cheaper than hospital care','• Better consultations, based on real data']},
+ {s:'L2',k:'Our safeguards',t:'How we limit the risks',b:['• A doctor confirms every alert','• The patient owns the encrypted data','• Paid for by public health systems']},
+ {s:'R0',k:'What could go wrong',t:'Risks for people',bg:T.bad,b:['• False alarms: extra tests and anxiety','• Privacy: data hacked, or used by insurers and employers']},
+ {s:'R1',k:'What could go wrong',t:'Risks for society',bg:T.bad,b:['• Inequality: only rich patients can afford it','• Over-dependence: trusting the AI more than people']}],
+ orbs:[
+ {x:-3,z:-10,c:T.coral,l:'Biofouling',t:'Limit 1 · Biofouling',b:'Sensors inside the body slowly get covered by proteins, so their readings become less accurate. This is the main technical limit that could stop the project.'},
+ {x:0,z:-10,c:T.coral,l:'Battery',t:'Limit 2 · Power',b:'Patches and capsules need energy. One possible answer: harvesting energy from body heat and movement.'},
+ {x:3,z:-10,c:T.coral,l:'AI errors',t:'Limit 3 · AI errors',b:'An AI can miss a disease or raise a false alarm. That is why every alert must be validated by a doctor.'}],
+ board:'What could stop it? Click the 3 orbs',deco:'lounge'},
+{nav:'Room 5',sign:'ESPACE VISITEURS',title:'Room 5 – Your turn: visitor lab',hint:'Vote in the 2 polls by clicking a pillar. Then tell us why!',
+ panels:[
+ {s:'L0',k:'Your opinion',t:'Tell us why',b:['Your reason matters more than your vote.','Say it out loud, or write it in the chat. We will use your answers to improve the concept.']},
+ {s:'R0',k:'Think about it',t:'Three questions',b:['• Would you wear a sensor every day?','• Who should be allowed to see your health data?','• Who should pay for it?']}],
+ polls:[{id:'p1',q:'Would you use the Sihha Mesh?',o:['Yes','Only if private','No'],x:-3.4},{id:'p2',q:'What worries you most?',o:['False alarms','Privacy','Cost'],x:3.4}],deco:'visitors'},
+{nav:'Exit',sign:'SORTIE',title:'Exit – Our responsible future',hint:'Read the conclusion and the sources. Thank you for visiting!',
+ panels:[
+ {s:'L0',k:'Conclusion',t:'Our responsible future',b:['Technology can find disease years earlier, but only if the data stays private, every alert is checked by a doctor, and everyone can access it.']},
+ {s:'R0',k:'Sources',t:'Where our numbers come from',b:['• WHO, Global report on hypertension, 2023','• IDF Diabetes Atlas, 10th edition, 2021','• International Society of Nephrology, kidney health facts']},
+ {s:'L1',k:'Thank you',t:'Thank you for visiting!',b:['We are happy to answer your questions.','Presented by: Nour El Houda Fatnassi, Fares Charkon, Alaa Soltan, Zeineb Jouini, Fahmni Ksouri and Nama Ward Labidi']},
+ {s:'R1',k:'Keep exploring',t:'The 3D clinic in FrameVR',b:['Walk through the same clinic with an avatar in FrameVR:','framevr.io/test23354']}],deco:'exit'}
+];
+
+const $=id=>document.getElementById(id);
+const cv=$('c');
+if(THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#a9d8f0');
+const cam=new THREE.PerspectiveCamera(65,1,.05,300);
+scene.add(new THREE.HemisphereLight('#ffffff','#b9b2a6',.85));
+const sun=new THREE.DirectionalLight('#fff6e8',.7);sun.position.set(6,14,4);scene.add(sun);
+const clickables=[],obstacles=[],anim=[];
+
+/* drawing helpers */
+function wrap(ctx,text,max){const out=[];for(const para of String(text).split('\n')){let line='';for(const w of para.split(' ')){const t=line?line+' '+w:w;if(ctx.measureText(t).width>max&&line){out.push(line);line=w}else line=t}out.push(line)}return out}
+function tex(cw,ch,draw){const c=document.createElement('canvas');c.width=cw;c.height=ch;draw(c.getContext('2d'),cw,ch);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+function rr(x,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h)}
+function panelTex(p,w,h){const S=200,cw=Math.round(w*S),ch=Math.round(h*S);return tex(cw,ch,(x,W2,H2)=>{
+ x.fillStyle=p.bg||T.panel;x.fillRect(0,0,W2,H2);
+ const pad=46,mw=W2-pad*2;let ts=60,bs=38,lines,tl;
+ for(;;){x.font=`700 ${ts}px Poppins,sans-serif`;tl=wrap(x,p.t,mw);x.font=`400 ${bs}px Poppins,sans-serif`;lines=[];for(const b of p.b)lines.push(...wrap(x,b,mw),'');
+  const need=90+tl.length*ts*1.12+20+lines.length*bs*1.34+(p.src?60:0);if(need<=H2-40||bs<=22)break;ts-=4;bs-=2}
+ let y=78;x.fillStyle='#9ad8cf';x.font='600 28px Poppins,sans-serif';x.fillText(p.k||'',pad,y);y+=16;
+ x.fillStyle='#fff';x.font=`700 ${ts}px Poppins,sans-serif`;for(const l of tl){y+=ts*1.1;x.fillText(l,pad,y)}y+=22;
+ x.font=`400 ${bs}px Poppins,sans-serif`;x.fillStyle='#f2f2f2';for(const l of lines){y+=l?bs*1.34:bs*.45;if(l)x.fillText(l,pad,y)}
+ if(p.src){x.fillStyle='#9ad8cf';x.font='italic 400 26px Poppins,sans-serif';x.fillText('Source: '+p.src,pad,H2-40)}
+ x.fillStyle='#f39a4c';x.font='600 24px Poppins,sans-serif';x.textAlign='right';x.fillText('Click to read',W2-pad,H2-40)})}
+function label(text,w,h,{bg=T.deep,fg='#fff',size=70,font='700 SIZEpx Poppins,sans-serif',r=20}={}){const t=tex(Math.round(w*160),Math.round(h*160),(x,W2,H2)=>{if(bg){x.fillStyle=bg;rr(x,0,0,W2,H2,r);x.fill()}x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';let s=size;do{x.font=font.replace('SIZE',s);s-=4}while(x.measureText(text).width>W2-40&&s>20);const ls=wrap(x,text,W2-40);ls.forEach((l,i)=>x.fillText(l,W2/2,H2/2+(i-(ls.length-1)/2)*s*1.15))});return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true}))}
+const mats={};const lam=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c}));
+function box(w,h,d,c,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),lam(c));m.position.set(x,y,z);parent.add(m);return m}
+function cyl(rt,rb,h,c,x,y,z,parent=scene,seg=24){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),lam(c));m.position.set(x,y,z);parent.add(m);return m}
+function solid(x,z,w,d){obstacles.push({x,z,w,d})}
+
+/* furniture, built from simple shapes in the style of the FrameVR clinic */
+function sofa(x,z,ry,c='#4b5d7d'){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
+ box(2.4,.42,.95,'#3a2f3a',0,.21,0,g);box(2.2,.22,.85,c,0,.53,.02,g);box(2.4,.75,.25,c,0,.8,.42,g);box(.22,.6,.95,c,-1.15,.6,0,g);box(.22,.6,.95,c,1.15,.6,0,g);
+ const s=Math.abs(Math.sin(ry))>.5;solid(x,z,s?1:2.5,s?2.5:1)}
+function palm(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+ cyl(.35,.28,.55,'#d8d2c8',0,.27,0,g);const tr=cyl(.08,.12,2.1,'#6b5a45',0,1.5,0,g,10);tr.rotation.z=.08;
+ for(let i=0;i<7;i++){const lf=new THREE.Mesh(new THREE.SphereGeometry(.5,10,6),lam(i%2?'#4f8a3a':'#5f9e43'));lf.scale.set(1.9,.12,.5);const a=i/7*Math.PI*2;lf.position.set(Math.cos(a)*.75,2.45-Math.abs(Math.sin(a))*.1,Math.sin(a)*.75);lf.rotation.y=-a;lf.rotation.z=-.35;g.add(lf)}
+ solid(x,z,.8*s,.8*s)}
+function stool(x,z,c='#d98a4e'){cyl(.32,.32,.45,c,x,.225,z);solid(x,z,.7,.7)}
+function rug(x,z,r,c){const m=new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshLambertMaterial({color:c}));m.rotation.x=-Math.PI/2;m.position.set(x,.012,z);scene.add(m)}
+function table(x,z){cyl(.6,.6,.06,'#f3f3f3',x,.5,z);cyl(.06,.06,.5,'#cfcfcf',x,.25,z);solid(x,z,1.2,1.2)}
+function sign(text,x,y,z,w=6.4,h=1.35,ry=0){const m=label(text,w,h,{bg:T.sign,fg:'#fff',size:130,font:'800 SIZEpx Poppins,sans-serif',r:10});m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m}
+
+/* the building: white walls, light floor, glass roof */
+const wallM=lam('#f4f4f2'),floorTex=tex(512,512,(x,w,h)=>{x.fillStyle='#d9d9d6';x.fillRect(0,0,w,h);x.strokeStyle='#cbcbc7';x.lineWidth=3;for(let i=0;i<=4;i++){x.beginPath();x.moveTo(i*128,0);x.lineTo(i*128,h);x.stroke();x.beginPath();x.moveTo(0,i*128);x.lineTo(w,i*128);x.stroke()}});
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(W/2,L/2);
+const floorM=new THREE.MeshLambertMaterial({map:floorTex}),beamM=lam('#e9edf0'),glassM=new THREE.MeshBasicMaterial({color:'#cfeaf7',transparent:true,opacity:.25,side:THREE.DoubleSide});
+ROOMS.forEach((R,i)=>{
+ const z0=-i*L,zc=z0-L/2,zb=z0-L;
+ const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,L),floorM);fl.rotation.x=-Math.PI/2;fl.position.set(0,0,zc);scene.add(fl);
+ for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.PlaneGeometry(L,H),wallM);w.rotation.y=-s*Math.PI/2;w.position.set(s*W/2,H/2,zc);scene.add(w);box(.06,.16,L,'#cbb79a',s*(W/2-.03),.08,zc)}
+ const gl=new THREE.Mesh(new THREE.PlaneGeometry(W,L),glassM);gl.rotation.x=Math.PI/2;gl.position.set(0,H,zc);scene.add(gl);
+ for(let k=0;k<=6;k++)box(W,.14,.14,'#e9edf0',0,H,z0-k*L/6);for(const xx of[-W/2,-W/6,W/6,W/2])box(.14,.14,L,'#e9edf0',xx,H,zc);
+ if(i===0){box(W,H,.2,'#f4f4f2',0,H/2,.1)}
+ if(i<NR-1){const sw=(W-2*DOOR)/2;box(sw,H,.24,'#f4f4f2',-(DOOR+sw/2),H/2,zb);box(sw,H,.24,'#f4f4f2',DOOR+sw/2,H/2,zb);box(2*DOOR,H-3.3,.24,'#f4f4f2',0,3.3+(H-3.3)/2,zb);
+  for(const s of[-1,1])box(.12,3.3,.3,'#cbb79a',s*DOOR,1.65,zb);box(2*DOOR+.12,.12,.3,'#cbb79a',0,3.3,zb);
+  const fd=label('▲  Next room  ▲',2.6,.65,{bg:T.coral,fg:'#2a1300',size:60,font:'700 SIZEpx Poppins,sans-serif'});fd.rotation.x=-Math.PI/2;fd.position.set(0,.02,zb+1.1);scene.add(fd);
+ }else{box(W,H,.24,'#f4f4f2',0,H/2,zb);const gd=new THREE.Mesh(new THREE.PlaneGeometry(3.6,3),new THREE.MeshBasicMaterial({color:'#bfe6f7',transparent:true,opacity:.75}));gd.position.set(0,1.5,zb+.14);scene.add(gd);box(.1,3,.1,'#9aa7ad',0,1.5,zb+.16)}
+ sign(R.sign,0,4.25,zb+.14,Math.min(9,3+R.sign.length*.42),1.3);
+ for(const p of R.panels){const w=4.4,h=2.8,n=+p.s[1],left=p.s[0]==='L';
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:panelTex(p,w,h)}));
+  m.position.set(left?-W/2+.04:W/2-.04,2.05,z0-(3.6+n*5.2));m.rotation.y=left?Math.PI/2:-Math.PI/2;scene.add(m);m.userData={type:'panel',p,room:i};clickables.push(m)}
+ if(R.board){const b=label(R.board,7,.7,{bg:T.teal,size:52,font:'700 SIZEpx Poppins,sans-serif'});b.position.set(0,2.75,z0-(i===4?10.3:8.8));scene.add(b)}
+ (R.orbs||[]).forEach((o,j)=>{const g=new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),new THREE.MeshBasicMaterial({color:o.c}));g.position.set(o.x,i===3?2.35:1.45,z0+o.z);scene.add(g);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(.36,24,16),new THREE.MeshBasicMaterial({color:o.c,transparent:true,opacity:.28})));
+  g.userData={type:'orb',o,key:'o'+i+'-'+j,room:i,base:g.position.y};clickables.push(g);anim.push(g);
+  if(o.l){const lb=label(o.l,1.3,.4,{bg:'rgba(19,40,90,.92)',size:44,font:'700 SIZEpx Poppins,sans-serif'});lb.position.set(o.x,g.position.y+.55,z0+o.z);scene.add(lb)}});
+ if(R.quiz){const q=R.quiz,b=label(q.q,7.4,1,{bg:T.teal,size:46,font:'700 SIZEpx Poppins,sans-serif'});b.position.set(0,2.6,z0-8.5);scene.add(b);rug(0,z0-9,3.3,'#8a78c9');
+  q.o.forEach((t,j)=>{const x=(j-1)*2.6,pl=cyl(.55,.55,1.1,j%2?T.coral:T.tl,x,.55,z0-9,scene,32);solid(x,z0-9,1.2,1.2);
+   const lb=label(t,1.9,.6,{size:46});lb.position.set(x,1.6,z0-9+.56);scene.add(lb);pl.userData={type:'quiz',q,j,key:'q'+i,room:i};lb.userData=pl.userData;clickables.push(pl,lb)})}
+ if(R.polls)R.polls.forEach(P=>{const b=label(P.q,5.6,.75,{bg:T.teal,size:50,font:'700 SIZEpx Poppins,sans-serif'});b.position.set(P.x,2.75,z0-8.5);scene.add(b);
+  P.o.forEach((t,j)=>{const x=P.x+(j-1)*1.8,pl=cyl(.5,.5,1.1,'#f2a865',x,.55,z0-9,scene,32);solid(x,z0-9,1.1,1.1);
+   const lb=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshBasicMaterial({transparent:true}));lb.position.set(x,1.75,z0-9+.5);scene.add(lb);
+   const ud={type:'vote',P,j,key:'v'+P.id,room:i,lb,t};pl.userData=ud;lb.userData=ud;clickables.push(pl,lb);(P.cells=P.cells||[]).push(ud)})});
+ /* room furniture */
+ const d=R.deco;
+ if(d==='entrance'){palm(-6.6,z0-2);palm(6.6,z0-2);palm(-6.6,zb+1.4);palm(6.6,zb+1.4);rug(0,z0-10,2.2,'#7fb6c9')}
+ if(d==='reception'){box(4.2,1.1,1,'#e8dcc8',4.6,.55,zb+2.2);box(4.4,.08,1.2,'#f7f3ea',4.6,1.14,zb+2.2);box(4.2,.5,.08,'#ffffff',4.6,.8,zb+1.66);solid(4.6,zb+2.2,4.3,1.1);
+  box(.5,.35,.08,'#202020',4,1.36,zb+2.3);stool(-4.6,zb+2.6);stool(-5.6,zb+3.4);stool(-3.6,zb+3.4);palm(6.8,z0-1.6,.9);palm(-6.8,z0-1.6,.9);rug(-4.6,zb+3,1.6,'#b8a6e6')}
+ if(d==='waiting'){sofa(-4.6,zb+2,0);sofa(4.6,zb+2,0);sofa(-4.6,z0-12.8,Math.PI,'#5e6f8f');sofa(4.6,z0-12.8,Math.PI,'#5e6f8f');table(-4.6,zb+3.6);table(4.6,zb+3.6);palm(-7,zb+1.2,.9);palm(7,zb+1.2,.9)}
+ if(d==='consult'){const bz=zb+3.2;box(1.1,.45,2.3,'#b9776b',-5.4,.32,bz);box(1,.18,2.2,'#4e6470',-5.4,.62,bz);box(.8,.12,.45,'#e9eef0',-5.4,.76,bz+.8);solid(-5.4,bz,1.2,2.4);
+  box(1.8,.08,.9,'#e8dcc8',5.2,.78,zb+2.2);for(const s of[-1,1])box(.08,.74,.8,'#cfc5b4',5.2+s*.82,.37,zb+2.2);solid(5.2,zb+2.2,1.9,1);box(.6,.4,.05,'#202020',5.2,1.05,zb+2);cyl(.25,.25,.5,'#2b4b70',5.2,.25,zb+1.3);palm(7,z0-1.6,.85)}
+ if(d==='lounge'){sofa(-5,zb+2,0,'#6b6f8f');sofa(5,zb+2,0,'#6b6f8f');palm(0-6.9,z0-1.6,.9);palm(6.9,z0-1.6,.9);rug(0,z0-10,3,'#c9b6e6')}
+ if(d==='visitors'){rug(0,z0-9.2,4.4,'#9ad8cf');for(const x of[-5,-3.8,3.8,5])stool(x,zb+2.4);palm(-7,zb+1.2,.9);palm(7,zb+1.2,.9)}
+ if(d==='exit'){palm(-6.6,zb+1.4);palm(6.6,zb+1.4);sofa(-4.8,z0-9,Math.PI/2,'#4b5d7d');sofa(4.8,z0-9,-Math.PI/2,'#4b5d7d')}
+});
+
+/* prototype on its stand in the consultation room */
+{const z=-3*L-9.3,g=new THREE.Group();scene.add(g);
+ box(5.8,1,1.6,'#ffffff',.4,.5,z,g);solid(.4,z,6,1.8);
+ const patch=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.07,40),lam('#1aa39a'));patch.position.set(-2.2,1.06,z);g.add(patch);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.38,.03,12,40),lam('#0b5c56'));ring.rotation.x=Math.PI/2;ring.position.set(-2.2,1.1,z);g.add(ring);
+ const cap=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.3,8,16),lam(T.coral));cap.rotation.z=Math.PI/2;cap.position.set(-1.1,1.12,z);g.add(cap);
+ box(.62,.12,.4,'#1b2b2b',0,1.07,z,g);const led=new THREE.Mesh(new THREE.SphereGeometry(.03,8,8),new THREE.MeshBasicMaterial({color:'#7dffb0'}));led.position.set(0,1.14,z+.2);g.add(led);
+ box(.08,.9,.08,'#5b6b69',1.2,1.45,z,g);const doc=label('Doctor',.9,.32,{bg:T.sign,size:40});doc.position.set(1.2,1.95,z);g.add(doc);
+ box(.1,1.4,.1,'#5b6b69',2.6,1.7,z,g);
+ const mc=document.createElement('canvas');mc.width=640;mc.height=400;const mt=new THREE.CanvasTexture(mc);mt.encoding=THREE.sRGBEncoding;
+ const mon=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1),new THREE.MeshBasicMaterial({map:mt}));mon.position.set(2.6,2.7,z+.06);g.add(mon);box(1.7,1.1,.08,'#1b2b2b',2.6,2.7,z,g);
+ const pts=[];let tick=0;
+ anim.push({monitor:true,step(t){if(t-tick<.08)return;tick=t;const x=mc.getContext('2d');x.fillStyle='#071615';x.fillRect(0,0,640,400);
+  x.fillStyle='#9ad8cf';x.font='600 26px Poppins,sans-serif';x.fillText('PATIENT MONITOR · simulated',24,40);
+  const hr=72+Math.round(Math.sin(t*.7)*2);[['HR',hr+' bpm','#7dffb0'],['SpO₂','98 %','#8fd1ff'],['BP','120/80','#ffd166'],['Temp','36.8 °C','#f4f7f5']].forEach(([k,val,c],n)=>{const X=24+(n%2)*310,Y=95+Math.floor(n/2)*80;x.fillStyle='#9fb7b3';x.font='400 22px Poppins';x.fillText(k,X,Y);x.fillStyle=c;x.font='700 40px Poppins';x.fillText(val,X+80,Y+6)});
+  pts.push(((t*5)%1<.08)?-60:((t*5)%1<.14?40:0));if(pts.length>120)pts.shift();
+  x.strokeStyle='#7dffb0';x.lineWidth=3;x.beginPath();pts.forEach((p,n)=>{const X=24+n*5,Y=330+p;n?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+  x.fillStyle='#7dffb0';x.font='700 24px Poppins';x.fillText('STATUS: STABLE',420,390);mt.needsUpdate=true}});
+ const flow=new THREE.MeshBasicMaterial({color:'#4f9fe0',transparent:true,opacity:.85});
+ for(const[a,b]of[[-2.2,0],[-1.1,0],[0,1.2],[1.2,2.6]]){const c3=new THREE.QuadraticBezierCurve3(new THREE.Vector3(a,1.15,z),new THREE.Vector3((a+b)/2,1.7,z),new THREE.Vector3(b,b===2.6?2.2:1.15,z));g.add(new THREE.Mesh(new THREE.TubeGeometry(c3,24,.02,6),flow))}
+ [['Skin patch',-2.2],['Capsule',-1.1],['Home hub',0]].forEach(([t,x])=>{const l=label(t,1,.3,{bg:'rgba(19,40,90,.92)',size:38});l.position.set(x,.78,z+.81);g.add(l)});
+ const pl=label('PROTOTYPE · THE SIHHA MESH (labelled concept model)',5.4,.42,{bg:T.coral,fg:'#2a1300',size:40});pl.position.set(.4,.32,z+.81);g.add(pl)}
+
+/* the visitor's avatar, seen from behind like in FrameVR */
+const av=new THREE.Group();scene.add(av);const legs=[];
+{const skin='#e9c2a0';
+ for(const s of[-1,1]){const lg=new THREE.Group();lg.position.set(s*.1,.82,0);av.add(lg);cyl(.065,.06,.78,'#2b2b2b',0,-.4,0,lg,10);box(.13,.08,.24,'#111',0,-.8,-.04,lg);legs.push(lg)}
+ const sk=new THREE.Mesh(new THREE.CylinderGeometry(.19,.29,.6,20),lam('#c45a3a'));sk.position.y=.98;av.add(sk);
+ cyl(.17,.2,.55,'#d8c3a0',0,1.47,0,av,20);for(const s of[-1,1]){const a=cyl(.055,.05,.6,'#d8c3a0',s*.26,1.43,0,av,10);a.rotation.z=s*.12}
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.16,20,16),lam(skin));hd.position.y=1.9;av.add(hd);
+ const hr=new THREE.Mesh(new THREE.SphereGeometry(.18,20,16),lam('#8b1f1a'));hr.position.set(0,1.95,.04);hr.scale.set(1,1.02,1);av.add(hr);
+ box(.32,.55,.12,'#8b1f1a',0,1.62,.12,av);
+ const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(256,80,(x,w,h)=>{x.fillStyle='#f39a4c';x.font='700 52px Poppins,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('You',w/2,h/2)}),transparent:true}));tag.scale.set(.6,.19,1);tag.position.y=2.35;av.add(tag)}
+
+/* state, HUD and navigation */
+const keyset=new Set(clickables.filter(m=>m.userData.key).map(m=>m.userData.key));const TOTAL=keyset.size;
+let done=new Set();try{done=new Set(JSON.parse(localStorage.getItem('sihha-explored')||'[]').filter(k=>keyset.has(k)))}catch(e){}
+function mark(k){if(!k||done.has(k))return;done.add(k);try{localStorage.setItem('sihha-explored',JSON.stringify([...done]))}catch(e){}prog()}
+function prog(){$('pc').textContent=done.size+'/'+TOTAL}prog();
+$('nav').innerHTML=ROOMS.map((r,i)=>`<button type="button" data-i="${i}">${r.nav}</button>`).join('');
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+const pos=new THREE.Vector3(0,0,-4);let yaw=0,elev=.22,cur=-1,firstPerson=false,walkT=0;
+function go(i){pos.set(0,0,-i*L-4);yaw=0;elev=.22;cv.focus()}
+function room(){return Math.max(0,Math.min(NR-1,Math.floor(-pos.z/L)))}
+function hud(){const i=room();if(i===cur)return;cur=i;$('rt').textContent=ROOMS[i].title;$('ri').textContent=ROOMS[i].hint;
+ document.querySelectorAll('nav button').forEach((b,n)=>b.classList.toggle('on',n===i));$('reset').hidden=!ROOMS[i].polls;try{history.replaceState(null,'','#'+(i?'room-'+i:'start'))}catch(e){}}
+$('view').onclick=()=>{firstPerson=!firstPerson;$('view').textContent=firstPerson?'Avatar view':'Eye view';av.visible=!firstPerson;cv.focus()};
+
+const card=$('card');
+function show(k,t,body,src,tone){card.className='card'+(tone?' '+tone:'');$('ck').textContent=k||'';$('ch').textContent=t;const cb=$('cb');cb.textContent='';
+ let ul=null;for(const b of[].concat(body)){if(b.startsWith('• ')){if(!ul){ul=document.createElement('ul');cb.appendChild(ul)}const li=document.createElement('li');li.textContent=b.slice(2);ul.appendChild(li)}else{ul=null;const p=document.createElement('p');p.textContent=b;cb.appendChild(p)}}
+ if(src){const s=document.createElement('p');s.className='src';s.textContent='Source: '+src;cb.appendChild(s)}card.hidden=false;$('cx').focus()}
+function hide(){card.hidden=true;cv.focus()}
+$('cx').onclick=hide;card.addEventListener('click',e=>{if(e.target===card)hide()});
+function act(u){
+ if(u.type==='panel'){const p=u.p;show(p.k,p.t,p.b,p.src)}
+ else if(u.type==='orb'){mark(u.key);const r=ROOMS[u.room],n=r.orbs.filter((_,j)=>done.has('o'+u.room+'-'+j)).length;show(`${n}/${r.orbs.length} explored in this room`,u.o.t,u.o.b)}
+ else if(u.type==='quiz'){mark(u.key);const ok=u.j===u.q.a;show(ok?'Correct!':'Try again',ok?'Well done':'Not quite',ok?u.q.yes:u.q.no,'WHO, Global report on hypertension, 2023',ok?'ok':'no')}
+ else if(u.type==='vote')vote(u)}
+
+/* polls: shared through the artifact database when available, otherwise a tally on this device */
+let db=null,uid=null,shared=false,rows=[],local={p1:[0,0,0],p2:[0,0,0]},mine={};
+try{const s=JSON.parse(localStorage.getItem('sihha-polls')||'null');if(s&&s.p1)local=s}catch(e){}
+function counts(){if(!shared)return local;const c={p1:[0,0,0],p2:[0,0,0]};for(const r of rows)for(const id of['p1','p2'])if(Number.isInteger(r[id])&&r[id]>=0&&r[id]<3)c[id][r[id]]++;return c}
+function drawPolls(){const c=counts();for(const P of ROOMS[5].polls){const tot=c[P.id].reduce((a,b)=>a+b,0);P.cells.forEach(u=>{const n=c[P.id][u.j],pc=tot?Math.round(100*n/tot):0,me=mine[P.id]===u.j;
+ const t=tex(256,160,(x,W2,H2)=>{x.fillStyle=me?T.coral:T.deep;rr(x,0,0,W2,H2,18);x.fill();x.textAlign='center';x.fillStyle=me?'#2a1300':'#fff';x.font='600 26px Poppins';x.fillText(u.t,W2/2,40);x.font='700 62px Poppins';x.fillText(String(n),W2/2,108);x.font='400 22px Poppins';x.fillText(pc+' %',W2/2,142)});
+ if(u.lb.material.map)u.lb.material.map.dispose();u.lb.material.map=t;u.lb.material.needsUpdate=true})}}
+async function vote(u){const id=u.P.id;mark(u.key);
+ if(shared){mine[id]=u.j;drawPolls();try{await db.collection('votes').doc(uid).set({p1:mine.p1??null,p2:mine.p2??null,t:Date.now()});show('Vote saved','Thank you!',['You chose "'+u.t+'". You can change your vote by clicking another pillar.','Now tell us why!'])}catch(e){shared=false;show('Vote not saved','Counting on this device',['The shared poll is not available for you, so this vote is counted on this screen only.'])}}
+ else{local[id][u.j]++;mine[id]=u.j;try{localStorage.setItem('sihha-polls',JSON.stringify(local))}catch(e){}show('Vote counted','Thank you!',['You chose "'+u.t+'".','On this screen every click adds one vote, so a presenter can count a show of hands.','Now tell us why!'])}
+ drawPolls()}
+$('reset').onclick=async()=>{if(shared){try{for(const r of rows.slice())await db.collection('votes').doc(r._id).delete();mine={}}catch(e){show('Reset','Only the owner can reset',['The shared votes can only be reset by the owner of this page.'])}}else{local={p1:[0,0,0],p2:[0,0,0]};mine={};try{localStorage.removeItem('sihha-polls')}catch(e){}}drawPolls()};
+drawPolls();
+
+/* input */
+const keys=new Set();
+addEventListener('keydown',e=>{if(!card.hidden){if(e.key==='Escape'||e.key==='Enter')hide();return}const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e'].includes(k)){keys.add(k);e.preventDefault()}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{keys.add('pad-'+k);b.setPointerCapture(e.pointerId)});for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete('pad-'+k))});
+let drag=null;const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+function pick(e){const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);const h=ray.intersectObjects(clickables,false)[0];return h&&h.distance<20?h.object:null}
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,m:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.m+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;yaw+=dx*.005;elev=Math.max(-.5,Math.min(1.05,elev+dy*.004))}else cv.style.cursor=pick(e)?'pointer':'grab'});
+cv.addEventListener('pointerup',e=>{if(drag&&drag.m<8){const o=pick(e);if(o)act(o.userData)}drag=null});
+
+function blocked(x,z,r=.35,obs=true){if(Math.abs(x)>W/2-r-.05||z>-r-.1||z<-NR*L+r+.1)return true;
+ for(let k=1;k<NR;k++)if(Math.abs(z+k*L)<r+.15&&Math.abs(x)>DOOR-r)return true;
+ return obs&&obstacles.some(o=>Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r)}
+const clock=new THREE.Clock(),look=new THREE.Vector3();
+function frame(){const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ const f=(keys.has('w')||keys.has('arrowup')||keys.has('pad-f')?1:0)-(keys.has('s')||keys.has('arrowdown')||keys.has('pad-b')?1:0);
+ const sd=(keys.has('d')||keys.has('e')?1:0)-(keys.has('a')||keys.has('q')?1:0);
+ const tr=(keys.has('arrowleft')||keys.has('pad-tl')?1:0)-(keys.has('arrowright')||keys.has('pad-tr')?1:0);
+ yaw+=tr*1.9*dt;let moving=false;
+ if(f||sd){const sp=3.2*dt,dx=(-Math.sin(yaw)*f+Math.cos(yaw)*sd)*sp,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*sd)*sp;
+  if(!blocked(pos.x+dx,pos.z)){pos.x+=dx;moving=true}if(!blocked(pos.x,pos.z+dz)){pos.z+=dz;moving=true}}
+ walkT=moving?walkT+dt*8:0;legs.forEach((l,n)=>l.rotation.x=Math.sin(walkT+(n?Math.PI:0))*.45);
+ av.position.copy(pos);av.rotation.y=yaw;
+ if(firstPerson){cam.position.set(pos.x,1.7,pos.z);look.set(pos.x-Math.sin(yaw),1.7-Math.sin(elev-.32)*1.2,pos.z-Math.cos(yaw))}
+ else{const dist=4.6,ce=Math.max(.05,elev);let k=1;const tx=pos.x+Math.sin(yaw)*Math.cos(ce)*dist,tz=pos.z+Math.cos(yaw)*Math.cos(ce)*dist;
+  for(;k>.15;k-=.05){if(!blocked(pos.x+(tx-pos.x)*k,pos.z+(tz-pos.z)*k,.25,false))break}
+  cam.position.set(pos.x+(tx-pos.x)*k,1.75+Math.sin(ce)*dist*k,pos.z+(tz-pos.z)*k);look.set(pos.x-Math.sin(yaw)*4,2.0,pos.z-Math.cos(yaw)*4)}
+ cam.lookAt(look);
+ for(const a of anim){if(a.monitor)a.step(t);else{a.position.y=a.userData.base+Math.sin(t*2+a.position.x)*.06;a.scale.setScalar(done.has(a.userData.key)?.75:1+Math.sin(t*3)*.06)}}
+ hud();renderer.render(scene,cam);requestAnimationFrame(frame)}
+function size(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1.3?Math.min(90,65+(1.3-cam.aspect)*45):65;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const start={start:0};for(let i=1;i<NR;i++)start['room-'+i]=i;
+const h0=location.hash.slice(1);if(h0 in start)go(start[h0]);
+$('load').remove();frame();
+})();
+</script>
+</body>
+</html>
